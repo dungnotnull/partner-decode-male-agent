@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+  partner-decode-male:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: partner-decode-male-agent:1.0.0
+    container_name: partner-decode-male
+    ports:
+      - "8012:8012"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3}
+      - PRIVACY_MODE=${PRIVACY_MODE:-0}
+      - USE_WAV2VEC2=${USE_WAV2VEC2:-true}
+      - USE_VISUAL_ANALYSIS=${USE_VISUAL_ANALYSIS:-false}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - male_data:/app/data
+      - male_models:/app/models
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8012/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - partner_decode_net
+
+  partner-decode-male-gpu:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: partner-decode-male-agent:1.0.0
+    container_name: partner-decode-male-gpu
+    profiles: ["gpu"]
+    ports:
+      - "8012:8012"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
+      - CUDA_VISIBLE_DEVICES=0
+      - USE_WAV2VEC2=true
+      - USE_VISUAL_ANALYSIS=true
+    volumes:
+      - male_data:/app/data
+      - male_models:/app/models
+    networks:
+      - partner_decode_net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: partner-decode-ollama
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - male_ollama_models:/root/.ollama
+    restart: unless-stopped
+    networks:
+      - partner_decode_net
+
+volumes:
+  male_data:
+  male_models:
+  male_ollama_models:
+
+networks:
+  partner_decode_net:
+    driver: bridge

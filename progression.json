@@ -1,0 +1,87 @@
+﻿{
+  "project": "partner-decode-male-agent",
+  "folder": 12,
+  "cluster": "G",
+  "status": "completed",
+  "completed_at": "2026-06-16T00:00:00Z",
+  "phases": {
+    "0": "completed",
+    "1": "completed",
+    "2": "completed",
+    "3": "completed",
+    "4": "completed",
+    "5": "completed",
+    "6": "completed",
+    "7": "completed"
+  },
+  "modules": [
+    {
+      "path": "agent/modules/audio_analyzer.py",
+      "description": "MFCC 40-coeff + delta + delta-delta, chroma, spectral, F0 pyin (85-180Hz male range), flat_affect_score, brevity_index, speech_rate_wpm, pause_ratio, wav2vec2-base 768-dim embedding"
+    },
+    {
+      "path": "agent/modules/visual_analyzer.py",
+      "description": "MediaPipe FaceMesh 468 landmarks, Action Units AU1/AU4/AU6/AU12/AU14/AU15/AU17/AU20/AU23/AU24, suppression_score, eye_contact_score, microexpression detection <200ms onset across frame sequences"
+    },
+    {
+      "path": "agent/modules/behavior_classifier.py",
+      "description": "8-class heuristic + SVM ensemble with Gottman/Attachment/MRNI-R framework scoring, incongruence detection (20 phrases + prosodic mismatch), emotion text classification via distilroberta, safety gate (distress > 0.80)"
+    },
+    {
+      "path": "agent/modules/interpretation_engine.py",
+      "description": "SECOND-KNOWLEDGE-BRAIN RAG with FAISS IndexFlatIP + BGE-large + BGE-reranker + BART-CNN summarisation, Claude API empathy report, FALLBACK_INTERPRETATIONS for all 9 labels, harm prevention scan (7 prohibited patterns), counseling recommendation trigger"
+    },
+    {
+      "path": "agent/memory/memory_manager.py",
+      "description": "SQLite WAL with 3 tables (analysis_sessions, llm_cost_log, knowledge_hashes), thread-safe write lock, session persistence, cost tracking, SHA256 paper dedup"
+    },
+    {
+      "path": "agent/orchestrator.py",
+      "description": "MalePartnerDecodeOrchestrator: 10-step pipeline with 6 lazy module inits, microphone capture, Whisper transcription, emotion classification, Prometheus counters, APScheduler weekly knowledge update"
+    },
+    {
+      "path": "agent/main.py",
+      "description": "Click CLI (analyze/listen/profile/history/update-knowledge/cost-report/serve) + FastAPI (health/analyze/text/analyze/file/upload/microphone/partner/profile/sessions/knowledge/cost/stats/metrics) with Pydantic response models"
+    },
+    {
+      "path": "tools/hf_model_manager.py",
+      "description": "Singleton lazy-loader for 6 HF models (wav2vec2/emotion/whisper/bge-large/bge-reranker/bart-cnn), CUDA auto-detect, 600s idle unload, TF-IDF fallback encode"
+    },
+    {
+      "path": "tools/llm_client.py",
+      "description": "UnifiedLLMClient: Claude/OpenAI/Ollama provider chain, exponential backoff 1s/2s/4s, streaming, PRIVACY_MODE, cost tracking per call"
+    },
+    {
+      "path": "tools/knowledge_updater.py",
+      "description": "ArXiv XML API + Semantic Scholar Graph API crawl, score by recency x relevance, SHA256 dedup via MemoryManager, append to SECOND-KNOWLEDGE-BRAIN.md, APScheduler weekly Sunday 02:00"
+    }
+  ],
+  "tests": {
+    "path": "tests/test_agent.py",
+    "count": 46,
+    "categories": [
+      "AudioAnalyzer(8)",
+      "BehaviorClassifier(9)",
+      "InterpretationEngine(7)",
+      "VisualAnalyzer(5)",
+      "MemoryManager(6)",
+      "LLMClient(3)",
+      "HFModelManager(3)",
+      "KnowledgeUpdater(2)",
+      "Integration(5)",
+      "CLI(4)"
+    ]
+  },
+  "docker": {
+    "dockerfile": "docker/Dockerfile",
+    "compose": "docker/docker-compose.yml",
+    "services": ["partner-decode-male", "partner-decode-male-gpu", "ollama"]
+  },
+  "improvement_targets": {
+    "8_class_accuracy_svm_ensemble": ">=72% on held-out test set",
+    "8_class_accuracy_full_ensemble": ">=80% with visual boost",
+    "expected_calibration_error": "<=0.10",
+    "inference_p95_latency_gpu": "<=800ms end-to-end audio",
+    "knowledge_base_growth": ">=100 papers after 6 months"
+  }
+}

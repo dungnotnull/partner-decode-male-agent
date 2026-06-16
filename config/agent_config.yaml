@@ -1,0 +1,140 @@
+agent:
+  name: partner-decode-male-agent
+  version: "1.0.0"
+  cluster: G
+  description: Multimodal male partner communication decoder
+
+server:
+  host: "0.0.0.0"
+  port: 8012
+  workers: 1
+  log_level: info
+
+audio:
+  sample_rate: 16000
+  max_duration_seconds: 120
+  min_rms_threshold: 0.001
+  min_duration_seconds: 0.1
+  spectral_centroid_min: 50
+  spectral_centroid_max: 8000
+
+feature_extraction:
+  mfcc_n: 40
+  n_fft: 2048
+  hop_length: 512
+  male_f0_min: 85.0
+  male_f0_max: 180.0
+  use_wav2vec2: true
+  use_visual_analysis: true
+  brevity_index_threshold_brief: 0.45   # below = considered brief/avoidant
+  flat_affect_threshold: 0.06           # below = stoic/suppressed
+
+behavior_classification:
+  labels:
+    - stonewalling
+    - emotional_masking
+    - humor_deflection
+    - action_orientation
+    - withdrawal_avoidance
+    - active_engagement
+    - solution_offering
+    - emotional_openness
+  uncertain_threshold: 0.30   # confidence below this → "uncertain"
+  ensemble_weights:
+    svm: 2.0
+    heuristic: 1.0
+    visual_boost: 0.5
+  safety_gate:
+    distress_threshold: 0.80   # composite distress score → urgency=HIGH
+    gottman_risk_threshold: 0.75
+
+framework_scoring:
+  gottman:
+    stonewalling_weight: 0.5
+    defensiveness_weight: 0.3
+    contempt_weight: 0.2
+  attachment:
+    avoidant_labels: [withdrawal_avoidance, stonewalling, emotional_masking]
+    secure_labels: [active_engagement, solution_offering, emotional_openness]
+  mrni:
+    restrictive_emotionality_labels: [stonewalling, emotional_masking, humor_deflection]
+
+safety_gates:
+  counseling_trigger_gottman_risk: 0.75
+  counseling_trigger_distress: 0.80
+  harm_prevention_scan: true
+  prohibited_patterns:
+    - "narcissist"
+    - "psychopath"
+    - "abuser"
+    - "you should leave"
+    - "he will never change"
+    - "doesn't love you"
+    - "diagno"
+
+visual_analysis:
+  enabled: true
+  sample_fps: 1.0
+  suppression_score_threshold: 0.6
+  eye_contact_score_threshold: 0.6
+  action_units: [AU1, AU4, AU6, AU12, AU14, AU15, AU17, AU20, AU23, AU24]
+
+llm:
+  provider_order: [claude, openai, ollama]
+  default_claude_model: claude-opus-4-8
+  default_openai_model: gpt-4o
+  default_ollama_model: llama3
+  max_tokens_empathy_report: 400
+  temperature: 0.3
+  retry_delays: [1, 2, 4]
+  cost_gate_confidence_min: 0.45
+
+hf_models:
+  wav2vec2:
+    model_id: facebook/wav2vec2-base
+    task: audio_embedding
+    idle_unload_seconds: 600
+  emotion:
+    model_id: j-hartmann/emotion-english-distilroberta-base
+    task: text_emotion_classification
+    idle_unload_seconds: 600
+  whisper:
+    model_id: openai/whisper-large-v3
+    task: speech_recognition
+    idle_unload_seconds: 600
+  bge_large:
+    model_id: BAAI/bge-large-en-v1.5
+    task: text_embedding
+    idle_unload_seconds: 600
+  bge_reranker:
+    model_id: BAAI/bge-reranker-large
+    task: passage_reranking
+    idle_unload_seconds: 600
+  bart_cnn:
+    model_id: facebook/bart-large-cnn
+    task: summarization
+    idle_unload_seconds: 600
+
+knowledge_updater:
+  schedule: "weekly Sunday 02:00"
+  arxiv_categories: [cs.CL, cs.CV, cs.SD]
+  max_results_per_query: 10
+  top_n_per_run: 15
+  scoring:
+    recency_weight: 0.6
+    relevance_weight: 0.4
+  dedup_method: sha256
+  brain_file: SECOND-KNOWLEDGE-BRAIN.md
+
+memory:
+  db_path: data/male_partner_memory.db
+  journal_mode: WAL
+  session_retention_days: 365
+
+quality_gates:
+  audio_rms_min: 0.001
+  audio_duration_min: 0.1
+  confidence_for_llm_call: 0.45
+  rag_min_relevance: 0.3
+  safety_scan: true
+  latency_p95_ms: 800
